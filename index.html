@@ -156,12 +156,14 @@ a.btn{text-decoration:none}
   </div>
   <div id="bar">
    <button class="btn" data-act="add"><svg class="i"><use href="#i-plus"/></svg>Add image</button>
+   <button class="btn" data-act="png"><svg class="i"><use href="#i-img"/></svg>PNG</button>
    <button class="btn pri" data-act="pdf"><svg class="i"><use href="#i-pdf"/></svg>PDF</button>
    <button class="btn" data-act="print"><svg class="i"><use href="#i-print"/></svg>Print</button>
   </div>
  </main>
 </div>
 <input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+<input type="file" id="bkfile" accept="application/json,.json" hidden>
 <div id="toast" role="status"></div>
 <div id="printArea"></div>
 
@@ -186,8 +188,8 @@ const PROJECTS=[
 ];
 const projCard=p=>`<article class="pcard"><div class="phead"><div class="picon" style="background:${p.accent}">${ic(p.icon)}</div><div><h4>${p.name}</h4><p class="ptag">${p.tag}</p></div></div><p class="pdesc">${p.desc}</p><a class="btn" href="${p.url}" target="_blank" rel="noopener">Open ${ic('ext')}</a></article>`;
 const DEF={mode:'ink',
- ink:{invert:false,hue:false,white:225,mono:'color',eco:false,scan:false,paper:'a4',bri:0,con:0,sharp:0,per:1,orient:'portrait',margin:10,gap:5,border:false},
- photo:{paper:'a4',pw:210,ph:297,size:'in',w:35,h:45,strip:false,name:'',date:new Date().toISOString().slice(0,10),auto:true,count:6,marks:true,border:true,margin:8,gap:3},
+ ink:{invert:false,hue:false,white:225,mono:'color',eco:false,scan:false,paper:'a4',bri:0,con:0,sharp:0,per:1,orient:'portrait',margin:10,gap:5,border:false,cartPrice:1200,cartYield:200},
+ photo:{paper:'a4',pw:210,ph:297,size:'in',w:35,h:45,strip:false,name:'',date:new Date().toISOString().slice(0,10),auto:true,count:6,marks:true,border:true,margin:8,gap:3,cutlines:true,layout:'sheet'},
  tpl:{kind:'lined',month:new Date().toISOString().slice(0,7),line:7,grid:5,todo:12,tcols:2,trows:4}};
 const KEY='printlab.v1';
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'{}');return{mode:['ink','photo','tpl'].includes(j.mode)?j.mode:'ink',ink:{...DEF.ink,...j.ink},photo:{...DEF.photo,...j.photo},tpl:{...DEF.tpl,...j.tpl}}}catch(e){return JSON.parse(JSON.stringify(DEF))}}
@@ -221,11 +223,14 @@ $('#side').innerHTML=`
   ${sel('ink','per','Images per page',[[1,'1'],[2,'2'],[4,'4'],[6,'6']])}
   ${sel('ink','orient','Orientation',[['portrait','Portrait'],['landscape','Landscape']])}
   ${sl('ink','margin','Page margin',0,30,.5,' mm')}${sl('ink','gap','Gap spacing',0,20,.5,' mm')}${tg('ink','border','Hairline image borders')}</div>
- <div class="card"><h3>Ink coverage</h3><div id="meter"></div></div>
+ <div class="card"><h3>Ink coverage</h3><div id="meter"></div>
+  <div class="two">${num('ink','cartPrice','Cartridge price (₹)',100,20000,50)}${num('ink','cartYield','Pages per cartridge (at 5% ink)',10,5000,10)}</div>
+  <p class="mu">Cost assumes a cartridge prints this many pages at 5% ink coverage. Typical cartridges: 150–400 pages.</p></div>
  <div class="card"><h3>My projects ${ic('folder')}</h3>
   <p class="mu">Save this project on this device and reopen it later. Photos are stored on the device, not uploaded.</p>
   <label class="row"><span>Project name</span><input type="text" id="pjName-ink" maxlength="60" placeholder="e.g. Passport photos Nov"></label>
   <div class="btns"><button class="btn pri" data-act="saveproj" data-side="ink">${ic('save')}Save project</button></div>
+  <div class="btns"><button class="btn" data-act="expbackup">${ic('share')}Export backup</button><button class="btn" data-act="impbackup">${ic('folder')}Import backup</button></div>
   <div id="pjList-ink"></div></div>
 </section>
 <section id="pTpl" hidden>
@@ -263,12 +268,19 @@ $('#side').innerHTML=`
   <label class="row"><span>Date of photo</span><input type="date" data-g="photo" data-k="date"></label></div>
  <div class="card"><h3>Grid and cut guides</h3>
   ${tg('photo','auto','Auto-fill sheet')}${num('photo','count','Copies (when auto-fill is off)',1,200,1)}
+  <p class="mu" id="fitCount"></p>
   ${sl('photo','margin','Page margin',0,30,.5,' mm')}${sl('photo','gap','Gap spacing',0,20,.5,' mm')}
-  ${tg('photo','marks','Corner crop marks')}${tg('photo','border','0.3 mm hairline border')}</div>
+  ${tg('photo','marks','Corner crop marks')}${tg('photo','border','0.3 mm hairline border')}${tg('photo','cutlines','Cut lines between copies')}</div>
+ <div class="card"><h3>Collage</h3>
+  ${sel('photo','layout','Layout',[['sheet','Photo sheet (passport grid)'],['col2','Collage 2 × 2'],['col3','Collage 3 × 3'],['polaroid','Polaroid (with captions)']])}
+  <label class="row"><span>Caption for selected photo</span><input type="text" id="polCap" maxlength="60" placeholder="e.g. Goa, Nov 2026"></label>
+  <p class="mu">Polaroid adds a white border and your caption under each photo. Collages use the photos in order.</p></div>
+ <div class="card"><h3>Ink cost (estimate)</h3><div id="meterPhoto"></div><p class="mu">Estimate from the sheet preview. Set the cartridge price in Ink-saver notes → Ink coverage.</p></div>
  <div class="card"><h3>My projects ${ic('folder')}</h3>
   <p class="mu">Save this project on this device and reopen it later. Photos are stored on the device, not uploaded.</p>
   <label class="row"><span>Project name</span><input type="text" id="pjName-photo" maxlength="60" placeholder="e.g. Passport photos Nov"></label>
   <div class="btns"><button class="btn pri" data-act="saveproj" data-side="photo">${ic('save')}Save project</button></div>
+  <div class="btns"><button class="btn" data-act="expbackup">${ic('share')}Export backup</button><button class="btn" data-act="impbackup">${ic('folder')}Import backup</button></div>
   <div id="pjList-photo"></div></div>
 </section>
 <section id="pAbout" hidden>
@@ -313,6 +325,7 @@ function sync(){
  $$('[data-g]').forEach(el=>{const v=S[el.dataset.g][el.dataset.k];if(el.type==='checkbox')el.checked=!!v;else if(document.activeElement!==el)el.value=v;
   const b=$('#v-'+el.dataset.g+'-'+el.dataset.k);if(b)b.textContent=' '+v+b.dataset.u});
  const p=PH[active];if(p){$('#zoomR').value=p.z;$('#briR').value=p.bri;$('#vz').textContent=' '+p.z.toFixed(2)+'×';$('#vb').textContent=' '+p.bri}
+ const pc=$('#polCap');if(pc&&document.activeElement!==pc)pc.value=(PH[active]&&PH[active].cap)||'';
  $$('.tabs button').forEach(b=>b.classList.toggle('on',view==='about'?b.dataset.mode==='about':b.dataset.mode===S.mode));
  $('#pInk').hidden=view!=='tool'||S.mode!=='ink';$('#pPhoto').hidden=view!=='tool'||S.mode!=='photo';
  const pt=$('#pTpl');if(pt)pt.hidden=view!=='tool'||S.mode!=='tpl';
@@ -321,6 +334,7 @@ function sync(){
 }
 document.addEventListener('input',e=>{
  const t=e.target;
+ if(t.id==='polCap'&&PH[active]){PH[active].cap=t.value;render();return}
  if(t.id==='zoomR'&&PH[active]){PH[active].z=+t.value;clampCrop(PH[active]);sync();render();return}
  if(t.id==='briR'&&PH[active]){PH[active].bri=+t.value;sync();render();return}
  const g=t.dataset.g,k=t.dataset.k;if(!g)return;
@@ -350,7 +364,7 @@ async function addFiles(files){
  if(list.length<all.length)toast('Some files were skipped. Only PNG, JPG and WebP are supported.');
  let ok=0;
  for(const f of list){try{const src=await decode(f),it={id:++uid,src,name:f.name||'pasted-image.png',thumb:thumb(src)};
-  if(S.mode==='ink')INK.push(it);else{PH.push({...it,z:1,cx:.5,cy:.5,bri:0});active=PH.length-1}ok++}
+  if(S.mode==='ink')INK.push(it);else{PH.push({...it,z:1,cx:.5,cy:.5,bri:0,cap:''});active=PH.length-1}ok++}
   catch(e){toast('Could not read '+(f.name||'an image')+'. The file may be damaged.')}}
  if(ok){pg=0;ui()}
 }
@@ -406,7 +420,19 @@ function meter(){
  for(const it of INK){const k=Math.min(1,220/Math.max(it.src.width,it.src.height)),w=Math.max(1,Math.round(it.src.width*k)),h=Math.max(1,Math.round(it.src.height*k)),c0=mk(w,h);
   c0.getContext('2d').drawImage(it.src,0,0,w,h);a+=cov(c0)*w*h;b+=cov(proc(it.src,w,h,S.ink))*w*h;A+=w*h}
  a=a/A*100;b=b/A*100;const sv=a>0?Math.max(0,(a-b)/a*100):0;
- el.innerHTML=`<p>Original: <b>${a.toFixed(0)}% ink</b> → Optimised: <b>${b.toFixed(0)}% ink</b> (${sv.toFixed(0)}% saved)</p><div class="bar"><i style="width:${b}%"></i></div>`;
+ const price=+S.ink.cartPrice||0,yld=+S.ink.cartYield||0;
+ const cost=c=>price>0&&yld>0?(c/5)*(price/yld):null,ca=cost(a),cb=cost(b);
+ const money=v=>'₹'+v.toFixed(2);
+ el.innerHTML=`<p>Original: <b>${a.toFixed(0)}% ink</b> → Optimised: <b>${b.toFixed(0)}% ink</b> (${sv.toFixed(0)}% saved)</p><div class="bar"><i style="width:${b}%"></i></div>`+
+ (ca==null?'':`<p style="margin-top:8px">Cost per page: <b>${money(ca)}</b> → <b>${money(cb)}</b> — you save <b>${money(ca-cb)}</b> a page.</p><p class="mu">Estimate — it depends on your printer and cartridge. Set the price and yield below.</p>`);
+}
+/* Ink cost for the photo sheet, read from the rendered sheet canvas. */
+function meterPhoto(){
+ const el=$('#meterPhoto');if(!el)return;
+ if(!PH.length){el.innerHTML='<p class="mu">Add a photo to see ink cost.</p>';return}
+ const cvv=cov($('#sheet'))*100,price=+S.ink.cartPrice||0,yld=+S.ink.cartYield||0;
+ if(!(price>0&&yld>0)){el.innerHTML=`<p>This sheet: <b>${cvv.toFixed(0)}% ink</b></p>`;return}
+ el.innerHTML=`<p>This sheet: <b>${cvv.toFixed(0)}% ink</b> ≈ <b>₹${((cvv/5)*(price/yld)).toFixed(2)}</b> per page</p><p class="mu">Estimate — it depends on your printer and cartridge.</p>`;
 }
 
 /* ---------- sheet geometry ---------- */
@@ -454,7 +480,9 @@ function tile(p,dpi){
  return c;
 }
 function drawPhoto(cv,dpi){
- const o=S.photo,g=photoGeom(),p=m=>P(m,dpi);cv.width=p(g.W);cv.height=p(g.H);
+ const o=S.photo;
+ if(o.layout&&o.layout!=='sheet')return drawCollage(cv,dpi);
+ const g=photoGeom(),p=m=>P(m,dpi);cv.width=p(g.W);cv.height=p(g.H);
  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
  const cap=g.cols*g.rows;let warn='';
  if(!PH.length){hint(cv,'Add a photo to fill this sheet');return cap}
@@ -466,6 +494,10 @@ function drawPhoto(cv,dpi){
  for(let i=0;i<n;i++){const c=i%g.cols,r=Math.floor(i/g.cols),px=p(x0+c*(o.w+o.gap)),py=p(y0+r*(o.h+o.gap));
   x.drawImage(tiles[i%tiles.length],px,py);
   if(o.border){x.strokeStyle='#000';x.lineWidth=lw;x.strokeRect(px+lw/2,py+lw/2,tiles[0].width-lw,tiles[0].height-lw)}}
+ if(o.cutlines&&n>1){x.strokeStyle='#bbb';x.lineWidth=Math.max(1,dpi*.15/25.4);x.setLineDash([p(1.5),p(1.5)]);x.beginPath();
+  for(let c=1;c<uc;c++){const lx=x0+c*(o.w+o.gap)-o.gap/2;x.moveTo(p(lx),p(y0));x.lineTo(p(lx),p(y0+ur*o.h+(ur-1)*o.gap))}
+  for(let r=1;r<ur;r++){const ly=y0+r*(o.h+o.gap)-o.gap/2;x.moveTo(p(x0),p(ly));x.lineTo(p(x0+bw),p(ly))}
+  x.stroke();x.setLineDash([])}
  if(o.marks){x.strokeStyle='#666';x.lineWidth=Math.max(1,dpi*.15/25.4);x.beginPath();
   const bh=ur*o.h+(ur-1)*o.gap,yb=y0+bh,xr=x0+bw,off=1,len=2.5;
   const line=(a,b,c2,d)=>{x.moveTo(p(a),p(b));x.lineTo(p(c2),p(d))};
@@ -473,6 +505,37 @@ function drawPhoto(cv,dpi){
   for(let r=0;r<ur;r++)for(const ye of[y0+r*(o.h+o.gap),y0+r*(o.h+o.gap)+o.h]){if(x0-off-len>=0)line(x0-off-len,ye,x0-off,ye);if(xr+off+len<=g.W)line(xr+off,ye,xr+off+len,ye)}
   x.stroke()}
  return cap;
+}
+/* Cover-crop one photo into a mm rect on the sheet (collages). */
+function drawCover(x,ph,X,Y,cw,ch,p){
+ const tw=Math.max(1,p(cw)),th=Math.max(1,p(ch)),s=Math.max(tw/ph.src.width,th/ph.src.height)*ph.z;
+ const sw=tw/s,sh=th/s,sx=Math.min(Math.max(ph.cx*ph.src.width-sw/2,0),ph.src.width-sw),sy=Math.min(Math.max(ph.cy*ph.src.height-sh/2,0),ph.src.height-sh);
+ x.imageSmoothingQuality='high';x.drawImage(ph.src,sx,sy,sw,sh,p(X),p(Y),tw,th);
+}
+/* Collage layouts: 2x2, 3x3, and polaroid (white frame + typed caption). */
+function drawCollage(cv,dpi){
+ const o=S.photo,p=m=>P(m,dpi),W=o.pw,H=o.ph;
+ cv.width=p(W);cv.height=p(H);
+ const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
+ if(!PH.length){hint(cv,'Add photos to build a collage');return 0}
+ const m=o.margin,g=o.gap;let cols,rows,pol=false;
+ if(o.layout==='col2'){cols=2;rows=2}else if(o.layout==='col3'){cols=3;rows=3}else{cols=2;rows=3;pol=true}
+ const cw=(W-2*m-(cols-1)*g)/cols,ch=(H-2*m-(rows-1)*g)/rows,cells=cols*rows;
+ for(let i=0;i<cells;i++){
+  const ph=PH[i];if(!ph)continue;
+  const c=i%cols,r=Math.floor(i/cols),X=m+c*(cw+g),Y=m+r*(ch+g);
+  if(pol){
+   const capH=ch*.16,pad=cw*.04;
+   x.fillStyle='#fff';x.fillRect(p(X),p(Y),p(cw),p(ch));
+   x.strokeStyle='#ddd';x.lineWidth=Math.max(1,p(.2));x.strokeRect(p(X),p(Y),p(cw),p(ch));
+   drawCover(x,ph,X+pad,Y+pad,cw-2*pad,ch-capH-2*pad,p);
+   if(ph.cap){x.fillStyle='#333';x.textAlign='center';x.textBaseline='middle';let fs=Math.min(p(5),p(capH*.5));x.font=fs+'px system-ui,sans-serif';while(x.measureText(ph.cap).width>p(cw-2*pad)&&fs>3){fs--;x.font=fs+'px system-ui,sans-serif'}x.fillText(ph.cap,p(X+cw/2),p(Y+ch-capH/2))}
+  }else{
+   drawCover(x,ph,X,Y,cw,ch,p);
+   if(o.border){x.strokeStyle='#000';x.lineWidth=Math.max(1,dpi*.3/25.4);x.strokeRect(p(X),p(Y),p(cw),p(ch))}
+  }
+ }
+ return cells;
 }
 function drawCrop(){
  const p=PH[active],cv=$('#crop');if(!p)return;const o=S.photo,r=o.h/o.w,w=Math.round(Math.min(280,300/r)),dpi=w/(o.w/25.4);
@@ -559,7 +622,11 @@ function drawTpl(cv,dpi){
 function render(){clearTimeout(rt);rt=setTimeout(doRender,60)}
 function doRender(){
  const cv=$('#sheet');$('#warn').textContent='';
- try{if(S.mode==='ink'){pg=Math.max(0,Math.min(pg,inkPages()-1));drawInk(cv,pg,110);meter()}else if(S.mode==='tpl'){pg=0;drawTpl(cv,110)}else{pg=0;drawPhoto(cv,110);drawCrop()}}
+ try{if(S.mode==='ink'){pg=Math.max(0,Math.min(pg,inkPages()-1));drawInk(cv,pg,110);meter()}else if(S.mode==='tpl'){pg=0;drawTpl(cv,110)}else{pg=0;const cap=drawPhoto(cv,110);drawCrop();meterPhoto();
+  const fc=$('#fitCount');
+  if(fc){const o=S.photo;
+   if(o.layout&&o.layout!=='sheet'){const nm={col2:'Collage 2 × 2',col3:'Collage 3 × 3',polaroid:'Polaroid'};fc.textContent=(nm[o.layout]||'Collage')+': '+cap+' frames on this sheet.'}
+   else fc.textContent=cap?cap+(cap===1?' copy':' copies')+' of '+o.w+'×'+o.h+' mm fit on this sheet.':'Photo is larger than the printable area.'}}}
  catch(e){toast('Could not draw the preview. Try a smaller image.')}
  $('#pgl').textContent=`Sheet ${pg+1} / ${S.mode==='ink'?inkPages():1}`;
  applyZoom();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -583,7 +650,7 @@ const pagesList=()=>S.mode==='ink'?[...Array(inkPages()).keys()]:[0];
 function ready(){
  if(S.mode==='tpl')return true;
  if(S.mode==='ink'&&!INK.length){toast('Add at least one image before exporting.');return false}
- if(S.mode==='photo'){if(!PH.length){toast('Add a photo before exporting.');return false}const g=photoGeom();if(!g.cols||!g.rows){toast('The photo does not fit on this paper. Reduce the margins or photo size.');return false}}
+ if(S.mode==='photo'){if(!PH.length){toast('Add a photo before exporting.');return false}if(S.photo.layout==='sheet'){const g=photoGeom();if(!g.cols||!g.rows){toast('The photo does not fit on this paper. Reduce the margins or photo size.');return false}}}
  return true}
 function full(page){const c=mk(1,1);if(S.mode==='ink')drawInk(c,page,300);else if(S.mode==='tpl')drawTpl(c,300);else drawPhoto(c,300);return c}
 const fname=ext=>`printlab-${S.mode==='ink'?'notes':'photos'}-${new Date().toISOString().slice(0,10)}.${ext}`;
@@ -626,6 +693,8 @@ document.addEventListener('click',e=>{
   case'add':$('#file').click();break;case'paste':pasteBtn();break;case'pdf':exportPDF();break;case'png':exportPNG();break;case'print':printSheets();break;
   case'reset':Object.assign(S.ink,{invert:false,hue:false,white:225,mono:'color',eco:false,scan:false,bri:0,con:0,sharp:0});sync();render();break;
   case'saveproj':saveProject();break;
+  case'expbackup':exportBackup();break;
+  case'impbackup':$('#bkfile').click();break;
   case'openproj':openProject(b.dataset.id);break;
   case'delproj':e.stopPropagation();deleteProject(b.dataset.id);break;
   case'up':mv(i,-1);break;case'down':mv(i,1);break;case'del':e.stopPropagation();del(i);break;
@@ -668,7 +737,7 @@ async function saveProject(){
  const inp=$('#pjName-'+side);let name=(inp?inp.value:'').trim();
  if(!name)name='Project '+new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
  try{
-  const imgs=(S.mode==='photo'?PH:INK).map(it=>({name:it.name,dataUrl:it.src.toDataURL('image/png'),z:it.z||1,cx:it.cx??.5,cy:it.cy??.5,bri:it.bri||0}));
+  const imgs=(S.mode==='photo'?PH:INK).map(it=>({name:it.name,dataUrl:it.src.toDataURL('image/png'),z:it.z||1,cx:it.cx??.5,cy:it.cy??.5,bri:it.bri||0,cap:it.cap||''}));
   const rec={id:Date.now(),name,mode:S.mode,savedAt:new Date().toISOString(),ink:JSON.parse(JSON.stringify(S.ink)),photo:JSON.parse(JSON.stringify(S.photo)),tpl:JSON.parse(JSON.stringify(S.tpl)),images:imgs};
   await idbPut(rec);toast('Project saved on this device.');renderProjects();
  }catch(e){
@@ -682,7 +751,7 @@ async function openProject(id){
   Object.assign(S.ink,rec.ink||{});Object.assign(S.photo,rec.photo||{});Object.assign(S.tpl,rec.tpl||{});
   S.mode=rec.mode==='photo'?'photo':rec.mode==='tpl'?'tpl':'ink';
   const list=[];
-  for(const im of rec.images||[]){try{const c=await imgFromURL(im.dataUrl);list.push({id:++uid,src:c,name:im.name,thumb:thumb(c),z:im.z||1,cx:im.cx??.5,cy:im.cy??.5,bri:im.bri||0})}catch(e){}}
+  for(const im of rec.images||[]){try{const c=await imgFromURL(im.dataUrl);list.push({id:++uid,src:c,name:im.name,thumb:thumb(c),z:im.z||1,cx:im.cx??.5,cy:im.cy??.5,bri:im.bri||0,cap:im.cap||''})}catch(e){}}
   if(S.mode==='photo'){PH=list;active=0;INK=[]}else{INK=list;PH=[]}
   pg=0;view='tool';ui();toast('Opened “'+rec.name+'”.');
  }catch(e){toast('Could not open that project. The saved data may be damaged.')}
@@ -697,6 +766,38 @@ async function renderProjects(){
  ['ink','photo'].forEach(s=>{const el=$('#pjList-'+s);if(el)el.innerHTML=html});
 }
 
+/* ---------- projects backup (Export / Import) ----------
+   Export downloads ONE JSON file with every saved project (photos ride
+   along as data URLs). Import merges it back: a project whose id is
+   already saved is skipped, never overwritten, and nothing already
+   saved is ever deleted by an import. */
+async function exportBackup(){
+ try{
+  const recs=await idbAll();
+  const data={app:'printlab',version:1,exportedAt:new Date().toISOString(),projects:recs};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='printlab-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast(recs.length?`Backup downloaded (${recs.length} project${recs.length===1?'':'s'}).`:'Backup downloaded — no projects saved yet.');
+ }catch(e){toast('Backup export failed.')}
+}
+async function importBackup(file){
+ try{
+  const data=JSON.parse(await file.text());
+  if(!data||!Array.isArray(data.projects))throw new Error('bad backup');
+  const existing=await idbAll(),ids=new Set(existing.map(r=>r.id));
+  let added=0,skipped=0;
+  for(const rec of data.projects){
+   if(!rec||typeof rec!=='object'||!rec.name||typeof rec.id!=='number'){skipped++;continue}
+   if(ids.has(rec.id)){skipped++;continue}
+   await idbPut(rec);ids.add(rec.id);added++;
+  }
+  renderProjects();
+  toast(`Imported ${added} project${added===1?'':'s'}${skipped?` (${skipped} skipped as duplicates)`:''}.`);
+ }catch(e){toast('That file is not a PrintLab backup. Nothing was changed.')}
+}
+$('#bkfile').addEventListener('change',e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value=''});
 /* ---------- PWA install ---------- */
 let deferredPrompt=null;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
