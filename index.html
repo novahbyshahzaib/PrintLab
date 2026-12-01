@@ -185,6 +185,7 @@ const SIZES={in:[35,45],stamp:[25,30],pan:[25,35],us:[51,51],post:[102,152],eu:[
 const PROJECTS=[
  {name:"SnoahShare",tag:"File sharing",icon:"share",accent:"#D96B43",url:"https://get-connected-snoah.vercel.app",desc:"Share files between any two devices. Upload on one, open the room code on the other, and download. No accounts, no cables, no fuss."},
  {name:"SnoahAI",tag:"AI assistant",icon:"ai",accent:"#E8A33D",url:"https://snoah-ai.vercel.app/",desc:"Your AI assistant in the browser — chat with 20+ AI models, voice conversations, workflows, web search and more."},
+ {name:"Paycode",tag:"Offline UPI payments",icon:"grid",accent:"#2E7D32",url:"https://paycode-blush.vercel.app",desc:"Pay with UPI without mobile data — scan a QR code, dial *99#, and pay offline. No accounts, no tracking, everything stays on your device."},
 ];
 const projCard=p=>`<article class="pcard"><div class="phead"><div class="picon" style="background:${p.accent}">${ic(p.icon)}</div><div><h4>${p.name}</h4><p class="ptag">${p.tag}</p></div></div><p class="pdesc">${p.desc}</p><a class="btn" href="${p.url}" target="_blank" rel="noopener">Open ${ic('ext')}</a></article>`;
 const DEF={mode:'ink',
